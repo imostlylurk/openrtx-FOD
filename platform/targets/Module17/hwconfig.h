@@ -22,8 +22,11 @@
 #ifndef HWCONFIG_H
 #define HWCONFIG_H
 
+#include <peripherals/i2c.h>
 #include <stm32f4xx.h>
 #include "pinmap.h"
+
+extern const struct i2cDevice i2c1;
 
 /* Screen dimensions */
 #define CONFIG_SCREEN_WIDTH 128
