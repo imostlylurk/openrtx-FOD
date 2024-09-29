@@ -33,6 +33,8 @@
 extern "C" {
 #endif
 
+extern const struct spiCustomDevice nvm_spi;
+
 /* Screen dimensions */
 #define CONFIG_SCREEN_WIDTH 128
 #define CONFIG_SCREEN_HEIGHT 64
