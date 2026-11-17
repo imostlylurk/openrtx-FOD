@@ -8,12 +8,6 @@
 #include "core/audio_codec.h"
 #include <pthread.h>
 #include "core/threads.h"
-// codec2 system library has a weird include prefix
-#if defined(PLATFORM_LINUX)
-#include <codec2/codec2.h>
-#else
-#include "codec2.h"
-#endif
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -21,6 +15,15 @@
 #include "core/dsp.h"
 #include "core/utils.h"
 #include "hwconfig.h"
+
+/*
+ * FOD vocoder: codec2-vhf, consumed directly like the P25 stack consumes
+ * imbe2. Included after every platform header because its public header
+ * pulls codec2_internal.h, whose bare DSP constants (notably T) collide
+ * with the CMSIS xPSR bitfield names.
+ */
+#include "codec2_vhf.h"
+#undef T
 
 #define BUF_SIZE 4
 #define CODEC2_FRAME_SAMPLES 160 /* Samples per codec2 3200-mode frame */
@@ -180,7 +183,7 @@ static void *encodeFunc(void *arg)
 {
     streamId iStream;
     pathId iPath = *((pathId *)arg);
-    struct CODEC2 *codec2;
+    codec2_encoder_t enc;
     struct dcBlock dcBlock;
     struct decimatorState decimator;
 
@@ -200,7 +203,7 @@ static void *encodeFunc(void *arg)
 
     dsp_resetState(dcBlock);
     dsp_resetState(decimator);
-    codec2 = codec2_create(CODEC2_MODE_3200);
+    codec2_vhf_encoder_init(&enc);
 
     while (reqStop == false) {
         // Invalid audio path, quit
@@ -233,7 +236,7 @@ static void *encodeFunc(void *arg)
         // first half and then the second one, sequentially.
         // Data ready flag is rised once all the 16 bytes contain new data.
         uint64_t frame = 0;
-        codec2_encode(codec2, ((uint8_t *)&frame), audio.data);
+        codec2_vhf_encode_3200(&enc, ((uint8_t *)&frame), audio.data);
 
         pthread_mutex_lock(&data_mutex);
 
@@ -255,7 +258,6 @@ static void *encodeFunc(void *arg)
     }
 
     audioStream_terminate(iStream);
-    codec2_destroy(codec2);
 
 exit:
     free(adcBuf);
@@ -274,7 +276,7 @@ static void *decodeFunc(void *arg)
     streamId oStream;
     pathId oPath = *((pathId *)arg);
     int16_t audioBuf[DMA_BUF_SAMPLES];
-    struct CODEC2 *codec2;
+    codec2_decoder_t dec;
 
     // Open output stream
     memset(audioBuf, 0x00, DMA_BUF_SAMPLES * sizeof(stream_sample_t));
@@ -286,7 +288,7 @@ static void *decodeFunc(void *arg)
         return NULL;
     }
 
-    codec2 = codec2_create(CODEC2_MODE_3200);
+    codec2_vhf_decoder_init(&dec);
 
     // Ensure that thread start is correctly synchronized with the output
     // stream to avoid having the decode function writing in a memory area
@@ -322,7 +324,7 @@ static void *decodeFunc(void *arg)
             break;
 
         if (newData) {
-            codec2_decode(codec2, audioBuf, ((uint8_t *)&frame));
+            codec2_vhf_decode_3200(&dec, audioBuf, ((uint8_t *)&frame));
 
 #ifdef PLATFORM_MD3x0
             // Bump up volume a little bit, as on MD3x0 is quite low
@@ -339,7 +341,6 @@ static void *decodeFunc(void *arg)
 
     // Stop stream and wait until its effective termination
     audioStream_stop(oStream);
-    codec2_destroy(codec2);
 
     // In case thread terminates due to invalid path or stream error, detach it
     // to ensure that its memory gets freed by the OS.

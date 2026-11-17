@@ -1,38 +1,28 @@
-project('codec2', 'c')
+project('codec2-vhf', 'c', default_options : ['c_std=gnu11'])
 
-cmake = import('cmake')
+# OpenRTX shim for codec2-vhf (CMake-only upstream). Compiles the static,
+# no-heap vocoder and exposes the classic codec2.h surface through the
+# compat/ header so OpenRTX call sites stay untouched.
 
-codec2_inc = include_directories('.', 'src')
-codec2_src = ['src/dump.c',
-              'src/lpc.c',
-              'src/nlp.c',
-              'src/phase.c',
-              'src/quantise.c',
-              'src/postfilter.c',
-              'src/codec2.c',
-              'src/codec2_fft.c',
-              'src/lsp.c',
-              'src/sine.c',
-              'src/interp.c',
-              'src/kiss_fft.c',
-              'src/kiss_fftr.c',
-              'src/newamp1.c',
-              'src/codebook.c',
-              'src/codebookd.c',
-              'src/pack.c',
-              'src/codebooknewamp1.c',
-              'src/codebooknewamp1_energy.c']
+c2vhf_inc = include_directories('inc')
 
-add_project_arguments('-DCODEC2_MODE_EN_DEFAULT=0', language : 'c')
-add_project_arguments('-DCODEC2_MODE_3200_EN=1'   , language : 'c')
-add_project_arguments('-DCODEC2_MODE_1600_EN=1'   , language : 'c')
-add_project_arguments('-DFREEDV_MODE_EN_DEFAULT=0', language : 'c')
-add_project_arguments('-w'                        , language : 'c')
+c2vhf_src = ['src/analysis.c',
+             'src/codec2_vhf.c',
+             'src/delta_lsp_cb.c',
+             'src/interp.c',
+             'src/kiss_fft.c',
+             'src/kiss_fftr.c',
+             'src/lpc.c',
+             'src/lsp_scalar_cb.c',
+             'src/nlp.c',
+             'src/quantise.c',
+             'src/synthesis.c',
+             'src/util.c']
 
-codec2 = static_library('codec2',
-                        codec2_src,
-                        include_directories : codec2_inc,
+codec2 = static_library('codec2', c2vhf_src,
+                        include_directories : c2vhf_inc,
+                        c_args : ['-ffp-contract=off', '-w'],
                         install : false)
 
-codec2_dep = declare_dependency(include_directories : codec2_inc,
+codec2_dep = declare_dependency(include_directories : c2vhf_inc,
                                 link_with : codec2)

@@ -140,21 +140,11 @@ openrtx_inc += ['lib/qdec/include']
 # for linking. For native builds, prefer system libraries (pkg-config or
 # find_library) so homebrew, Nix, and distro packages work. For cross
 # builds (embedded), use the subproject build.
+# FOD: always build codec2-vhf from the wrap. Its API (codec2_vhf_*,
+# static no-heap states) deliberately does not match the system libcodec2
+# ABI, so the native "prefer system library" shortcut is wrong here.
 codec2_proj = subproject('codec2')
-if not meson.is_cross_build()
-  # Try pkg-config first (homebrew, Nix, and other pkg-config-based installs)
-  codec2_dep = dependency('codec2', method: 'pkg-config', required: false)
-  if not codec2_dep.found()
-    # Fall back to compiler's built-in library search (libcodec2-dev on Debian/Ubuntu)
-    cpp        = meson.get_compiler('cpp')
-    codec2_dep = cpp.find_library('codec2', required: false)
-  endif
-  if not codec2_dep.found()
-    codec2_dep = codec2_proj.get_variable('codec2_dep')
-  endif
-else
-  codec2_dep = codec2_proj.get_variable('codec2_dep')
-endif
+codec2_dep  = codec2_proj.get_variable('codec2_dep')
 
 # IMBE vocoder for P25, fetched and built as a subproject like codec2
 imbe_vocoder_proj = subproject('imbe_vocoder')

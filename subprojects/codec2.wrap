@@ -1,6 +1,6 @@
 [wrap-git]
-url = https://github.com/drowe67/codec2-dev
-revision = a298f3789d7ef9e829049ebe14da8845d97ba8c1
+url = https://github.com/imostlylurk/codec2-vhf
+revision = 309f39c84ae08384a3ca193c7f7f53a24635c7fa
 patch_directory = codec2
 
 [provide]
