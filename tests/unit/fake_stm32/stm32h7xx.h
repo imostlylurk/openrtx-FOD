@@ -20,6 +20,15 @@
 #include <utility>
 #include <vector>
 
+/*
+ * CMSIS interrupt intrinsics, no-ops on the host. forceDisable() in
+ * DmaStream.hpp masks interrupts around the DMA disable sequence; the fake
+ * only needs the calls to compile.
+ */
+inline void __disable_irq() {}
+inline void __enable_irq() {}
+inline void __DSB() {}
+
 /**
  * Log of register writes, as (register name, value written) pairs.
  */
