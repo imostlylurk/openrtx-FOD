@@ -23,28 +23,23 @@ namespace P25
  * IMBE 4400 bps vocoder for P25, calling the imbe2 engine API directly
  * (no adapter class in between).
  *
- * Encoder and decoder states are disjoint by construction: encode() and
- * decode() may run concurrently on different threads without locking,
- * matching the radio's concurrent codec threads.
+ * Encoder and decoder are separate objects, mirroring the M17 codec2
+ * usage pattern: each codec thread owns, initialises and releases
+ * exactly the half it runs. Nothing is shared between the encode and
+ * decode threads, and neither depends on initialisation ordering with
+ * respect to the other or to the OpMode lifecycle.
  */
-class Vocoder
+
+class VocoderEncoder
 {
 public:
     /**
-     * Constructor.
-     */
-    Vocoder() : initialised(false)
-    {
-    }
-
-    /**
-     * Initialise encoder and decoder states. Must be called once before
-     * any encode()/decode() call.
+     * Initialise the encoder state. Must be called before encode().
      */
     void init();
 
     /**
-     * Release the vocoder states.
+     * Release the encoder state.
      */
     void terminate();
 
@@ -56,6 +51,30 @@ public:
      */
     void encode(const int16_t *speech, uint8_t *bits);
 
+private:
+    /*
+     * Worst-case engine state size (imbe_embedded measurement: encoder
+     * 8608 B), checked against the runtime-reported size at init.
+     */
+    static constexpr size_t ENC_STATE_SIZE = 8704;
+
+    alignas(8) uint8_t encState[ENC_STATE_SIZE];
+    bool initialised = false;
+};
+
+class VocoderDecoder
+{
+public:
+    /**
+     * Initialise the decoder state. Must be called before decode().
+     */
+    void init();
+
+    /**
+     * Release the decoder state.
+     */
+    void terminate();
+
     /**
      * Decode one 88-bit IMBE frame into 160 PCM samples.
      *
@@ -66,16 +85,13 @@ public:
 
 private:
     /*
-     * Worst-case engine state sizes (imbe_embedded measurements: encoder
-     * 8608 B, decoder 1932 B); checked against the runtime-reported sizes
-     * at init.
+     * Worst-case engine state size (imbe_embedded measurement: decoder
+     * 1932 B), checked against the runtime-reported size at init.
      */
-    static constexpr size_t ENC_STATE_SIZE = 8704;
     static constexpr size_t DEC_STATE_SIZE = 2048;
 
-    alignas(8) uint8_t encState[ENC_STATE_SIZE];
     alignas(8) uint8_t decState[DEC_STATE_SIZE];
-    bool initialised;
+    bool initialised = false;
 };
 
 } /* P25 */

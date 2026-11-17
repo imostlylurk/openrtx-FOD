@@ -345,7 +345,14 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         encoder.encodeLsf(lsf, m17Frame);
 
         txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
-        codec_startEncode(txAudioPath);
+        if (codec_startEncode(txAudioPath) == false) {
+            // Encode path unavailable: do not key the carrier.
+            audioPath_release(txAudioPath);
+            txAudioPath = -1;
+            startRx = true;
+            status->opStatus = OFF;
+            return;
+        }
         radio_enableTx();
 
         modulator.invertPhase(invertTxPhase);

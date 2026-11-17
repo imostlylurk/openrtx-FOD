@@ -46,7 +46,6 @@ struct ImbeFrame {
 };
 
 pathId audioPath;
-uint8_t initCnt = 0;
 bool isRunning = false;
 bool reqStop = false;
 pthread_t codecThread;
@@ -60,7 +59,8 @@ size_t writePos;
 size_t numElements;
 ImbeFrame queue[QUEUE_SIZE];
 
-Vocoder vocoder;
+VocoderEncoder vocEncoder;
+VocoderDecoder vocDecoder;
 
 void *encodeFunc(void *arg)
 {
@@ -92,6 +92,7 @@ void *encodeFunc(void *arg)
 
     dsp_resetState(dcBlock);
     dsp_resetState(decimator);
+    vocEncoder.init();
 
     while (reqStop == false) {
         // Invalid audio path, quit
@@ -120,7 +121,7 @@ void *encodeFunc(void *arg)
         }
 
         ImbeFrame frame;
-        vocoder.encode(audio.data, frame.bytes);
+        vocEncoder.encode(audio.data, frame.bytes);
         frame.gainPercent = 100;
 
         pthread_mutex_lock(&data_mutex);
@@ -142,6 +143,7 @@ void *encodeFunc(void *arg)
     }
 
     audioStream_terminate(iStream);
+    vocEncoder.terminate();
     free(adcBuf);
 
     // In case thread terminates due to invalid path or stream error, detach
@@ -172,6 +174,8 @@ void *decodeFunc(void *arg)
     // to avoid writing the half being played (cracking noises otherwise).
     outputStream_sync(oStream, false);
 
+    vocDecoder.init();
+
     while (reqStop == false) {
         // Invalid path, quit
         if (audioPath_getStatus(oPath) != PATH_OPEN)
@@ -199,7 +203,7 @@ void *decodeFunc(void *arg)
             break;
 
         if (newData) {
-            vocoder.decode(frame.bytes, outBuf);
+            vocDecoder.decode(frame.bytes, outBuf);
             if (frame.gainPercent != 100) {
                 for (size_t i = 0; i < FRAME_SAMPLES; i++)
                     outBuf[i] = static_cast<stream_sample_t>(
@@ -213,6 +217,7 @@ void *decodeFunc(void *arg)
 
     // Stop stream and wait until its effective termination
     audioStream_stop(oStream);
+    vocDecoder.terminate();
 
     if (reqStop == false)
         pthread_detach(pthread_self());
@@ -297,36 +302,19 @@ bool startThread(const pathId path, void *(*func)(void *))
 
 void AudioCodec::init()
 {
-    pthread_mutex_lock(&init_mutex);
-    initCnt += 1;
-    bool first = (initCnt == 1);
-    pthread_mutex_unlock(&init_mutex);
-
-    if (first == false)
-        return;
-
     isRunning = false;
     readPos = 0;
     writePos = 0;
     numElements = 0;
-    vocoder.init();
 }
 
 void AudioCodec::terminate()
 {
-    pthread_mutex_lock(&init_mutex);
-    if (initCnt > 0)
-        initCnt -= 1;
-    bool last = (initCnt == 0);
-    pthread_mutex_unlock(&init_mutex);
-
-    if (last == false)
-        return;
-
+    // Codec lifetimes are owned by the codec threads (which create and
+    // release their vocoder half); here we only ensure no thread outlives
+    // the OpMode.
     if (isRunning)
         stopThread();
-
-    vocoder.terminate();
 }
 
 bool AudioCodec::startEncode(const pathId path)

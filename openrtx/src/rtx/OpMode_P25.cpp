@@ -408,7 +408,15 @@ void OpMode_P25::txState(rtxStatus_t *const status)
         startTx = false;
 
         txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
-        AudioCodec::startEncode(txAudioPath);
+        if (AudioCodec::startEncode(txAudioPath) == false) {
+            // Encode path unavailable: do not key a carrier that can only
+            // emit substituted silence.
+            audioPath_release(txAudioPath);
+            txAudioPath = -1;
+            startRx = true;
+            status->opStatus = OFF;
+            return;
+        }
         radio_enableTx();
 
         // Group voice call: an individual call to a talkgroup ID is shown

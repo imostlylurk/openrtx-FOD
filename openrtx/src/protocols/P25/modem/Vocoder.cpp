@@ -14,29 +14,37 @@
 namespace P25
 {
 
-void Vocoder::init()
+void VocoderEncoder::init()
 {
     assert(imbe2_encoder_state_size() <= ENC_STATE_SIZE);
-    assert(imbe2_decoder_state_size() <= DEC_STATE_SIZE);
-
     imbe2_encoder_init(encState);
-    imbe2_decoder_init(decState);
-
     initialised = true;
 }
 
-void Vocoder::terminate()
+void VocoderEncoder::terminate()
 {
     initialised = false;
 }
 
-void Vocoder::encode(const int16_t *speech, uint8_t *bits)
+void VocoderEncoder::encode(const int16_t *speech, uint8_t *bits)
 {
     assert(initialised);
     imbe2_encode(encState, bits, speech);
 }
 
-void Vocoder::decode(const uint8_t *bits, int16_t *speech)
+void VocoderDecoder::init()
+{
+    assert(imbe2_decoder_state_size() <= DEC_STATE_SIZE);
+    imbe2_decoder_init(decState);
+    initialised = true;
+}
+
+void VocoderDecoder::terminate()
+{
+    initialised = false;
+}
+
+void VocoderDecoder::decode(const uint8_t *bits, int16_t *speech)
 {
     assert(initialised);
     imbe2_decode(decState, speech, bits);

@@ -28,7 +28,7 @@ class AudioCodec
 {
 public:
     static constexpr size_t FRAME_BYTES = 11; ///< One 88-bit IMBE frame
-    static constexpr size_t QUEUE_DEPTH = 24; ///< Frames the queue holds
+    static constexpr size_t QUEUE_DEPTH = 16; ///< Frames the queue holds (matches M17)
 
     /**
      * Initialise the codec, to be called before any other function.
