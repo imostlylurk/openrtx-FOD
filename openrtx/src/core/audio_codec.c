@@ -183,7 +183,10 @@ static void *encodeFunc(void *arg)
 {
     streamId iStream;
     pathId iPath = *((pathId *)arg);
-    codec2_encoder_t enc;
+    /* The vhf states are tens of kilobytes: too big for this thread's
+     * 16 KB stack and enough to overflow the CS7000's .bss. Heap, the same
+     * place upstream's codec2_create() kept them, freed with the thread. */
+    codec2_encoder_t * enc = (codec2_encoder_t *) malloc(sizeof(*enc));
     struct dcBlock dcBlock;
     struct decimatorState decimator;
 
@@ -192,6 +195,8 @@ static void *encodeFunc(void *arg)
     stream_sample_t *adcBuf = malloc(DMA_BUF_SAMPLES * CONFIG_MIC_OVERSAMPLE
                                      * sizeof(stream_sample_t));
     if (adcBuf == NULL)
+        goto exit;
+    if (enc == NULL)
         goto exit;
 
     iStream = audioStream_start(iPath, adcBuf,
@@ -203,7 +208,7 @@ static void *encodeFunc(void *arg)
 
     dsp_resetState(dcBlock);
     dsp_resetState(decimator);
-    codec2_vhf_encoder_init(&enc);
+    codec2_vhf_encoder_init(enc);
 
     while (reqStop == false) {
         // Invalid audio path, quit
@@ -236,7 +241,7 @@ static void *encodeFunc(void *arg)
         // first half and then the second one, sequentially.
         // Data ready flag is rised once all the 16 bytes contain new data.
         uint64_t frame = 0;
-        codec2_vhf_encode_3200(&enc, ((uint8_t *)&frame), audio.data);
+        codec2_vhf_encode_3200(enc, ((uint8_t *)&frame), audio.data);
 
         pthread_mutex_lock(&data_mutex);
 
@@ -261,6 +266,7 @@ static void *encodeFunc(void *arg)
 
 exit:
     free(adcBuf);
+    free(enc);
 
     // In case thread terminates due to invalid path or stream error, detach it
     // to ensure that its memory gets freed by the OS.
@@ -276,19 +282,20 @@ static void *decodeFunc(void *arg)
     streamId oStream;
     pathId oPath = *((pathId *)arg);
     int16_t audioBuf[DMA_BUF_SAMPLES];
-    codec2_decoder_t dec;
+    codec2_decoder_t * dec = (codec2_decoder_t *) malloc(sizeof(*dec));
 
     // Open output stream
     memset(audioBuf, 0x00, DMA_BUF_SAMPLES * sizeof(stream_sample_t));
     oStream = audioStream_start(oPath, audioBuf, DMA_BUF_SAMPLES, 8000,
                                 STREAM_OUTPUT | BUF_CIRC_DOUBLE);
-    if (oStream < 0) {
+    if (oStream < 0 || dec == NULL) {
+        free(dec);
         pthread_detach(pthread_self());
         running = false;
         return NULL;
     }
 
-    codec2_vhf_decoder_init(&dec);
+    codec2_vhf_decoder_init(dec);
 
     // Ensure that thread start is correctly synchronized with the output
     // stream to avoid having the decode function writing in a memory area
@@ -324,7 +331,7 @@ static void *decodeFunc(void *arg)
             break;
 
         if (newData) {
-            codec2_vhf_decode_3200(&dec, audioBuf, ((uint8_t *)&frame));
+            codec2_vhf_decode_3200(dec, audioBuf, ((uint8_t *)&frame));
 
 #ifdef PLATFORM_MD3x0
             // Bump up volume a little bit, as on MD3x0 is quite low
@@ -341,6 +348,7 @@ static void *decodeFunc(void *arg)
 
     // Stop stream and wait until its effective termination
     audioStream_stop(oStream);
+    free(dec);
 
     // In case thread terminates due to invalid path or stream error, detach it
     // to ensure that its memory gets freed by the OS.
