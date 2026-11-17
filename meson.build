@@ -637,9 +637,9 @@ dm1701_src = ['platform/targets/DM-1701/platform.c',
 dm1701_inc = ['platform/targets/DM-1701']
 dm1701_def = {'PLATFORM_DM1701': '', 'timegm': 'mktime'}
 
-dm1701_src += openrtx_src + stm32f405_src + ui_src_default + mdx_src
+dm1701_src += openrtx_src + p25_src + p25_src_com + p25_modem_src + stm32f405_src + ui_src_default + mdx_src
 dm1701_inc += openrtx_inc + stm32f405_inc
-dm1701_def += openrtx_def + stm32f405_def
+dm1701_def += openrtx_def + {'CONFIG_P25': ''} + stm32f405_def
 
 ##
 ## Radtel RT-4D
@@ -917,7 +917,7 @@ cs7000p_opts = {
 dm1701_opts = {
   'sources'            : dm1701_src,
   'include_directories': dm1701_inc,
-  'dependencies'       : [codec2_dep],
+  'dependencies'       : [codec2_dep, imbe_vocoder_dep],
   'c_args'             : dm1701_args,
   'cpp_args'           : dm1701_args,
   'link_args'          : ['-Wl,-T../platform/mcu/STM32F4xx/linker_script_MDx.ld']
