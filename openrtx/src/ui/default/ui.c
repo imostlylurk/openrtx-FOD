@@ -154,6 +154,7 @@ const char *settings_radio_items[] = {
     "Offset",
     "Direction",
     "Step",
+    "Correction",
 };
 
 const char *settings_m17_items[] = { "Callsign", "Meta Txt", "CAN",
@@ -2232,6 +2233,73 @@ void ui_updateFSM(bool *sync_rtx)
                                 state.step_index %= n_freq_steps;
                             }
                             break;
+                        case R_PPM:
+                            // PPM frequency correction: unsigned digits,
+                            // '#' flips the sign. Stored in tenths of ppm,
+                            // applied once at synthesis programming.
+#if defined(CONFIG_UI_NO_KEYBOARD)
+                            if (msg.long_press && msg.keys & KEY_ENTER) {
+                                // Long press on UI_NO_KEYBOARD causes digits
+                                // to advance by one
+                                ui_state.new_ppm /= 10;
+#else
+                            if (msg.keys & KEY_ENTER) {
+#endif
+                                // Apply new offset
+                                state.settings.ppm_offset =
+                                    (int16_t)(ui_state.new_ppm
+                                              * ui_state.new_ppm_sign);
+                                vp_queueStringTableEntry(
+                                    &currentLanguage->ppmFreqOffset);
+                                vp_queuePPM(state.settings.ppm_offset);
+                                ui_state.edit_mode = false;
+                            } else if (msg.keys & KEY_ESC) {
+                                // Announce the value that stays in effect
+                                vp_queueStringTableEntry(
+                                    &currentLanguage->ppmFreqOffset);
+                                vp_queuePPM(state.settings.ppm_offset);
+                            } else if (msg.keys & KEY_UP
+                                       || msg.keys & KEY_DOWN || msg.keys & KEY_LEFT
+                                       || msg.keys & KEY_RIGHT) {
+                                uint32_t tmp = (uint32_t)ui_state.new_ppm;
+                                _ui_numberInputDel(&tmp);
+                                ui_state.new_ppm = (uint16_t)tmp;
+                            }
+#if defined(CONFIG_UI_NO_KEYBOARD)
+                            else if (msg.keys & KNOB_LEFT || msg.keys & KNOB_RIGHT
+                                     || msg.keys & KEY_ENTER)
+#else
+                            else if (input_isNumberPressed(msg))
+#endif
+                            {
+                                uint32_t tmp = (uint32_t)ui_state.new_ppm;
+                                _ui_numberInputKeypad(&tmp, msg);
+                                // The PPM correction fits an int16 even
+                                // though the digits accumulate unsigned.
+                                if (tmp <= INT16_MAX) {
+                                    ui_state.new_ppm = (uint16_t)tmp;
+                                    ui_state.input_position += 1;
+                                }
+                            }
+#if !defined(CONFIG_UI_NO_KEYBOARD)
+                            else if (msg.keys & KEY_HASH) {
+                                ui_state.new_ppm_sign *= -1;
+                                vp_flush();
+                                if (ui_state.new_ppm_sign < 0)
+                                    vp_queuePrompt(PROMPT_MINUS);
+                                vp_queuePPM(ui_state.new_ppm);
+                                vp_play();
+                            }
+#endif
+                            else if (msg.long_press
+                                     && (msg.keys & KEY_F1)
+                                     && (state.settings.vpLevel > vpBeep)) {
+                                if (ui_state.new_ppm_sign < 0)
+                                    vp_queuePrompt(PROMPT_MINUS);
+                                vp_queuePPM(ui_state.new_ppm);
+                                f1Handled = true;
+                            }
+                            break;
                         default:
                             state.ui_screen = SETTINGS_RADIO;
                     }
@@ -2249,6 +2317,10 @@ void ui_updateFSM(bool *sync_rtx)
                     // If we are entering R_OFFSET clear temp offset
                     if (ui_state.menu_selected == R_OFFSET)
                         ui_state.new_offset = 0;
+                    else if (ui_state.menu_selected == R_PPM) {
+                        ui_state.new_ppm = 0;
+                        ui_state.new_ppm_sign = 1;
+                    }
                     // Reset input position
                     ui_state.input_position = 0;
                 } else if (msg.keys & KEY_ESC)

@@ -154,6 +154,13 @@ int nvm_readSettings(settings_t *settings)
     if(ret < 0)
         return -1;
 
+    /* Settings blobs written by older firmware lack the trailing fields;
+     * whatever occupies that flash space reads back as garbage. A sane
+     * crystal is off by at most tens of ppm: anything far outside is not
+     * a real correction, zero it. */
+    if((settings->ppm_offset > 2000) || (settings->ppm_offset < -2000))
+        settings->ppm_offset = 0;
+
     settingsCrc = crc_ccitt(settings, sizeof(settings_t));
 
     return 0;

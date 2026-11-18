@@ -127,6 +127,7 @@ enum settingsRadioItems {
     R_OFFSET,
     R_DIRECTION,
     R_STEP,
+    R_PPM,
 };
 
 enum modeItems {
@@ -244,6 +245,8 @@ typedef struct ui_state_t {
 #endif
     char new_callsign[10];
     freq_t new_offset;
+    uint16_t new_ppm;      // PPM correction under edit (magnitude)
+    int8_t new_ppm_sign;   // ... and its sign
     // Which state to return to when we exit menu
     uint8_t last_main_state;
 #if defined(CONFIG_UI_NO_KEYBOARD)

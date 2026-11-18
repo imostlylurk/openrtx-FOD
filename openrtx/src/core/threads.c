@@ -68,7 +68,10 @@ void *ui_threadFunc(void *arg)
             pthread_mutex_lock(&rtx_mutex);
             rtx_cfg.opMode = state.channel.mode;
             rtx_cfg.bandwidth = state.channel.bandwidth;
-            rtx_cfg.rxFrequency = state.channel.rx_frequency;
+            /* Apply the PPM correction once, at synthesis programming:
+             * both halves of a duplex pair scale together. */
+            rtx_cfg.rxFrequency = (freq_t)((float)state.channel.rx_frequency *
+                                           (1.0f + (float)state.settings.ppm_offset / 1e7f));
             rtx_cfg.txFrequency = state.channel.tx_frequency;
             rtx_cfg.txPower = state.channel.power;
             rtx_cfg.sqlLevel = state.settings.sqlLevel;

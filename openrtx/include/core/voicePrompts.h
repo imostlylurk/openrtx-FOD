@@ -274,6 +274,11 @@ void vp_queuePrompt(const uint16_t prompt);
 void vp_queueString(const char *string, enum vpFlags flags);
 
 /**
+ * Queue a signed PPM value (tenths resolution), e.g. -15 -> "minus 1.5ppm".
+ */
+void vp_queuePPM(const int16_t value);
+
+/**
  * Append a signed integer to the queue.
  *
  * @param value: value to be appended.

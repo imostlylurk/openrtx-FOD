@@ -58,6 +58,7 @@ typedef struct {
         p25_tx_invert     : 1, // P25 TX signal invert
         p25_dst_check     : 1; // Check P25 destination ID on RX
 #endif
+    int16_t ppm_offset;          // Frequency correction, in tenths of ppm
 } __attribute__((packed)) settings_t;
 
 #ifdef CONFIG_P25
@@ -126,7 +127,8 @@ static const settings_t default_settings = {
     ,
     0   // Check P25 destination ID on RX
 #endif
-
+    ,
+    0   // PPM frequency correction
 };
 
 #endif /* SETTINGS_H */

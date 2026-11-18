@@ -95,6 +95,7 @@ const stringsTable_t englishStrings =
     .CAN               = "CAN",
     .canRxCheck        = "CAN RX Check",
     .fmsettings        = "FM Settings",
+    .ppmFreqOffset     = "PPM Freq. Offset",
     .metaText          = "Meta Txt",
 };
 #endif  // ENGLISHSTRINGS_H

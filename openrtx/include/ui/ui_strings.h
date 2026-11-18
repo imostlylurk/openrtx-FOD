@@ -101,6 +101,7 @@ typedef struct
     const char* canRxCheck;
     const char* metaText;
     const char* fmsettings;
+    const char* ppmFreqOffset;
 }
 stringsTable_t;
 
