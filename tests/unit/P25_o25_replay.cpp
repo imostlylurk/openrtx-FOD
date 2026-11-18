@@ -49,6 +49,7 @@ static const char *duidName(uint8_t duid)
 
 static bool softHist = false;
 static bool noSoft = false;
+static bool startupTrace = false;
 static unsigned long softHistB[32];
 static unsigned good20 = 0, good24 = 0, good28 = 0, good32 = 0;
 
@@ -57,6 +58,7 @@ int main(int argc, char **argv)
     for (int ai = 1; ai < argc; ai++) {
         if (strcmp(argv[ai], "--softhist") == 0) softHist = true;
         if (strcmp(argv[ai], "--nosoft") == 0) noSoft = true;
+        if (strcmp(argv[ai], "--startup") == 0) startupTrace = true;
     }
     if (argc < 2) {
         fprintf(stderr, "usage: %s <baseband.s16> [--invert]\n", argv[0]);
@@ -95,11 +97,17 @@ int main(int argc, char **argv)
     unsigned lastSrc = 0, lastDst = 0;
     unsigned lastLcf = 0;
 
+    bool gotFirstUnit = false, gotFirstLdu1 = false, gotFirstLc = false;
     for (size_t i = 0; i < bb.size(); i++) {
         if (dem.sample(bb[i], invert) == false)
             continue;
 
         uint8_t duid = dem.getDuid();
+        if (startupTrace && !gotFirstUnit) {
+            gotFirstUnit = true;
+            printf("[t=%lu ms] first unit, duid %u nac %u\n",
+                   (unsigned long)(i * 1000 / 48000), duid, dem.getNac());
+        }
         units[duid] += 1;
         nacs[dem.getNac()] += 1;
 
@@ -122,10 +130,20 @@ int main(int argc, char **argv)
                 worstLdu = errs;
             ldus += 1;
 
+            if (duid == Nid::DUID_LDU1 && startupTrace && !gotFirstLdu1) {
+                gotFirstLdu1 = true;
+                printf("[t=%lu ms] first LDU1 (ID candidate)\n",
+                       (unsigned long)(i * 1000 / 48000));
+            }
             if (duid == Nid::DUID_LDU1) {
                 if (data.decodeLDU1(copy,
                                     noSoft ? nullptr : dem.getFrameSoft().data())) {
                     lcOk += 1;
+                    if (startupTrace && !gotFirstLc) {
+                        gotFirstLc = true;
+                        printf("[t=%lu ms] LC decoded: ID available\n",
+                               (unsigned long)(i * 1000 / 48000));
+                    }
                     lastSrc = data.getSrcId();
                     lastDst = data.getDstId();
                     lastLcf = data.getLCF();
