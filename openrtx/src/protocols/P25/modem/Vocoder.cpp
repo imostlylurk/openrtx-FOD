@@ -18,6 +18,13 @@ void VocoderEncoder::init()
 {
     assert(imbe2_encoder_state_size() <= ENC_STATE_SIZE);
     imbe2_encoder_init(encState);
+#ifdef P25_IMBE_ENHANCED
+    // Enhanced analysis (line 16): leash-continuity pitch tracking, wider
+    // voicing hysteresis, stricter octave-switch gating, min-statistics
+    // noise gate. Frames stay standard 88-bit IMBE: any P25 receiver can
+    // decode them; only the TX analysis changes.
+    imbe2_encoder_set_enh(encState, 1);
+#endif
     initialised = true;
 }
 

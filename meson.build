@@ -150,6 +150,10 @@ codec2_dep  = codec2_proj.get_variable('codec2_dep')
 imbe_vocoder_proj = subproject('imbe_vocoder')
 imbe_vocoder_dep  = imbe_vocoder_proj.get_variable('imbe_vocoder_dep')
 
+if get_option('p25_imbe_enhanced')
+    add_project_arguments('-DP25_IMBE_ENHANCED', language : 'cpp')
+endif
+
 # Catch2, C++ testing framework (only for native/linux builds)
 if not meson.is_cross_build()
   catch2_dep = dependency('catch2-with-main', fallback: ['catch2', 'catch2_with_main_dep'])
@@ -1264,6 +1268,12 @@ p25_o25_hamming_test = executable('p25_o25_hamming_test',
 p25_o25_framing_test = executable('p25_o25_framing_test',
                                   sources : unit_test_src + ['tests/unit/P25_o25_framing.cpp'],
                                   kwargs  : unit_test_opts)
+
+p25_vocoder_test = executable('p25_vocoder_test',
+                              sources : unit_test_src + ['tests/unit/P25_vocoder_goldens.cpp'],
+                              kwargs  : unit_test_opts + {'cpp_args' : linux_cpp_args + ['-DP25_IMBE_TESTDATA="' + meson.current_source_dir() + '/subprojects/imbe_vocoder/testdata"']})
+
+test('p25_vocoder', p25_vocoder_test, protocol: 'exitcode')
 
 p25_o25_replay = executable('p25_o25_replay',
                             sources : unit_test_src + ['tests/unit/P25_o25_replay.cpp'],
