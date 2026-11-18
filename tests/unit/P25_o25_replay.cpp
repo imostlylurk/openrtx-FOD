@@ -106,7 +106,7 @@ int main(int argc, char **argv)
         if (startupTrace && !gotFirstUnit) {
             gotFirstUnit = true;
             printf("[t=%lu ms] first unit, duid %u nac %u\n",
-                   (unsigned long)(i * 1000 / 48000), duid, dem.getNac());
+                   (unsigned long)(i * 1000 / 24000), duid, dem.getNac());
         }
         units[duid] += 1;
         nacs[dem.getNac()] += 1;
@@ -133,7 +133,7 @@ int main(int argc, char **argv)
             if (duid == Nid::DUID_LDU1 && startupTrace && !gotFirstLdu1) {
                 gotFirstLdu1 = true;
                 printf("[t=%lu ms] first LDU1 (ID candidate)\n",
-                       (unsigned long)(i * 1000 / 48000));
+                       (unsigned long)(i * 1000 / 24000));
             }
             if (duid == Nid::DUID_LDU1) {
                 if (data.decodeLDU1(copy,
@@ -142,7 +142,7 @@ int main(int argc, char **argv)
                     if (startupTrace && !gotFirstLc) {
                         gotFirstLc = true;
                         printf("[t=%lu ms] LC decoded: ID available\n",
-                               (unsigned long)(i * 1000 / 48000));
+                               (unsigned long)(i * 1000 / 24000));
                     }
                     lastSrc = data.getSrcId();
                     lastDst = data.getDstId();
