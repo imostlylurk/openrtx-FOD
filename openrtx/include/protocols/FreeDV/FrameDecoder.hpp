@@ -32,8 +32,9 @@ struct DecodeResult
  *
  * Bits are pushed one frame at a time into a circular 96 bit buffer.
  * Out of sync, every bit position is tested against the voice and
- * data unique words (on both polarities: the demodulator's
- * differential decode makes polarity arbitrary); once synced, the UW
+ * data unique words on both polarities: an inverted analog channel
+ * makes the differential demodulator emit complemented bits, so the
+ * deframer locks on the inverted stream instead; once synced, the UW
  * is re-checked every 96 bits and the frame is extracted regardless,
  * so a lost UW costs payload only after UW_MISS_TOL consecutive
  * misses.

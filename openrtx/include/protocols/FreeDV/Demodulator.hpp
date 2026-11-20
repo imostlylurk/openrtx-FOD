@@ -28,8 +28,10 @@ namespace FreeDV
  * evaluated at every sample offset. Manchester encoding guarantees a
  * spectral line at SYMBOL_RATE/2, from which fine symbol timing is
  * extracted; the filtered signal is then differentially decoded
- * (symbol-to-symbol sign change), which also cancels any constant
- * polarity inversion of the FM discriminator output.
+ * (symbol-to-symbol sign change). A constant polarity inversion of
+ * the input - arbitrary on an analog FM voice path - maps to every
+ * output bit complemented; the deframer's dual-polarity unique word
+ * search absorbs that at zero cost once locked.
  *
  * Because the two Manchester halves of each bit are decoded as
  * parallel candidate streams (sampled half a symbol apart), the
