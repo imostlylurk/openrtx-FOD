@@ -393,6 +393,15 @@ linux_def = {'PLATFORM_LINUX': '', 'VP_USE_FILESYSTEM':''}
 sdl_dep     = dependency('SDL2',     required: false)
 threads_dep = dependency('threads',  required: false)
 linux_src  += openrtx_src + p25_src + p25_src_com + p25_modem_src
+
+# FreeDV 2400B mode (host only for now, not attached to any firmware target)
+fdv_src = ['openrtx/src/protocols/FreeDV/Modulator.cpp',
+           'openrtx/src/protocols/FreeDV/Demodulator.cpp',
+           'openrtx/src/protocols/FreeDV/FrameEncoder.cpp',
+           'openrtx/src/protocols/FreeDV/FrameDecoder.cpp',
+           'openrtx/src/protocols/FreeDV/Varicode.cpp',
+           'openrtx/src/protocols/FreeDV/Vocoder.cpp']
+linux_src += fdv_src
 linux_inc  += openrtx_inc
 linux_def  += openrtx_def + {'CONFIG_P25': ''}
 linux_def  += {'sniprintf':'snprintf', 'vsniprintf':'vsnprintf'}
@@ -1268,6 +1277,30 @@ p25_o25_hamming_test = executable('p25_o25_hamming_test',
 p25_o25_framing_test = executable('p25_o25_framing_test',
                                   sources : unit_test_src + ['tests/unit/P25_o25_framing.cpp'],
                                   kwargs  : unit_test_opts)
+
+fdv_framing_test = executable('fdv_framing_test',
+                              sources : unit_test_src + ['tests/unit/FDV_framing.cpp'],
+                              kwargs  : unit_test_opts)
+
+test('fdv_framing', fdv_framing_test, protocol: 'exitcode')
+
+fdv_modem_test = executable('fdv_modem_test',
+                            sources : unit_test_src + ['tests/unit/FDV_modem.cpp'],
+                            kwargs  : unit_test_opts)
+
+test('fdv_modem', fdv_modem_test, protocol: 'exitcode')
+
+fdv_varicode_test = executable('fdv_varicode_test',
+                               sources : unit_test_src + ['tests/unit/FDV_varicode.cpp'],
+                               kwargs  : unit_test_opts)
+
+test('fdv_varicode', fdv_varicode_test, protocol: 'exitcode')
+
+fdv_vocoder_test = executable('fdv_vocoder_test',
+                              sources : unit_test_src + ['tests/unit/FDV_vocoder.cpp'],
+                              kwargs  : unit_test_opts)
+
+test('fdv_vocoder', fdv_vocoder_test, protocol: 'exitcode')
 
 p25_vocoder_test = executable('p25_vocoder_test',
                               sources : unit_test_src + ['tests/unit/P25_vocoder_goldens.cpp'],
