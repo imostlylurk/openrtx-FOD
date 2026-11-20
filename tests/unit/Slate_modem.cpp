@@ -158,6 +158,49 @@ TEST_CASE("SLATE demodulator is blind to audio polarity")
     CHECK(frames[0].payload == textPayload());
 }
 
+TEST_CASE("SLATE demodulator decodes a tone-swapped channel")
+{
+    /* A channel that inverts the tone pair (e.g. a polarity-flipping
+     * audio chain ahead of a correlation-based tone detector)
+     * complements every Manchester bit: the receiver must lock on the
+     * inverted unique word and un-invert the codeword. With the
+     * corrected UW_TEXT_I this now works for text too - the draft's
+     * 0x085C could never lock. */
+    Modulator mod;
+    frameBits_t bits, invBits;
+    FrameEncoder::buildFrame(FrameType::TEXT, false, textPayload(), bits);
+    for (size_t i = 0; i < bits.size(); i++)
+        invBits[i] = bits[i] ^ 1;
+
+    std::vector< int16_t > audio(TONE_PREAMBLE + FRAME_SAMPLES);
+    mod.sendTone(PREAMBLE_MS, audio.data());
+    mod.sendFrame(invBits, audio.data() + TONE_PREAMBLE);
+
+    std::vector< float > floats = toFloat(audio.data(), audio.size());
+    DecodedFrame frames[2];
+    size_t nf = Demodulator::demodulate(floats.data(), floats.size(),
+                                        frames, 2);
+    REQUIRE(nf == 1);
+    CHECK(frames[0].type == FrameType::TEXT);
+    CHECK(frames[0].inverted);
+    CHECK(frames[0].payload == textPayload());
+
+    /* Same for a voice frame */
+    FrameEncoder::buildFrame(FrameType::VOICE, false, voicePayload(), bits);
+    for (size_t i = 0; i < bits.size(); i++)
+        invBits[i] = bits[i] ^ 1;
+
+    mod.reset();
+    mod.sendTone(PREAMBLE_MS, audio.data());
+    mod.sendFrame(invBits, audio.data() + TONE_PREAMBLE);
+    floats = toFloat(audio.data(), audio.size());
+    nf = Demodulator::demodulate(floats.data(), floats.size(), frames, 2);
+    REQUIRE(nf == 1);
+    CHECK(frames[0].type == FrameType::VOICE);
+    CHECK(frames[0].inverted);
+    CHECK(frames[0].payload == voicePayload());
+}
+
 TEST_CASE("SLATE burst loop back in additive noise")
 {
     const payload_t payloads[3] = { textPayload(), voicePayload(),
@@ -167,13 +210,14 @@ TEST_CASE("SLATE burst loop back in additive noise")
     buildBurst(payloads[0], payloads[1], payloads[2], audio);
     std::vector< float > floats = toFloat(audio.data(), audio.size());
 
-    /* sigma 0.02 against +-0.75 symbols: the clean regime of the
-     * reference burst demodulator (measured calibration: clean
-     * through 0.02, RS corrections 0.03-0.05, cliff by 0.1 - the
-     * single-sample half-bit decisions leave no margin at lower SNR;
-     * a streaming integration should integrate over the half-bit) */
+    /* sigma 0.05 against +-0.75 symbols: fully clean at the OpenRTX
+     * demodulator's measured calibration (clean through 0.05,
+     * RS-corrected around 0.08, cliff by 0.10-0.15 - the reference
+     * burst demod clean <= 0.02, RS-corrected 0.03-0.05, dead by
+     * 0.1: the half-bit integration of clamped discriminator values
+     * buys roughly 8 dB) */
     std::mt19937 rng(7);
-    std::normal_distribution< float > n(0.0f, 0.02f);
+    std::normal_distribution< float > n(0.0f, 0.05f);
     for (float& v : floats)
         v += n(rng);
 
@@ -185,5 +229,6 @@ TEST_CASE("SLATE burst loop back in additive noise")
     {
         CHECK(frames[f].valid);
         CHECK(frames[f].payload == payloads[f]);
+        CHECK(frames[f].nErr <= 3);
     }
 }

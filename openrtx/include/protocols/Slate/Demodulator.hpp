@@ -20,20 +20,22 @@ namespace Slate
 {
 
 /**
- * SLATE burst demodulator, a port of the reference receiver
- * (SLATE-Protocol/c/slate_audio.c).
+ * SLATE burst demodulator.
  *
  * Tone detection is FM discrimination (31-tap Hamming Hilbert FIR to
- * quadrature, atan2 of the phase difference, 4-sample moving-average
- * smoothing): at 4800 baud each half-bit is 10 samples, too short for
- * DFT tone separation. Because the discriminator works on phase
- * differences, it is blind to audio polarity. Half-bit decisions are
- * sampled at the centres, Manchester decoded, and the sampling phase
- * is the one (of the ten) whose UW candidate is FEC-validated.
+ * quadrature, atan2 of the phase difference), DC-corrected and with
+ * half-bit decisions integrated over the central part of each
+ * half-bit: at 4800 baud each half-bit is 10 samples, too short for
+ * DFT tone separation. The bit stream is produced for all ten
+ * half-bit phases and the frame extractor re-evaluates the phase at
+ * every frame (FEC-validated). Because the discriminator works on
+ * phase differences, it is blind to audio polarity; a channel that
+ * swaps the tone pair complements every Manchester bit, which the
+ * inverted unique words absorb.
  *
- * This is the block-oriented burst shape of the reference tool:
- * the whole transmission is processed at once. A streaming,
- * OpMode-shaped integration will rework buffering.
+ * This is the block-oriented burst shape: the whole transmission is
+ * processed at once. A streaming, OpMode-shaped integration will
+ * rework buffering.
  */
 class Demodulator
 {
@@ -60,9 +62,9 @@ private:
 
     static void hilbert(const float *samples, size_t n, float *q);
     static void fmDiscriminate(const float *samples, size_t n, float *freq);
-    static void lowpass(const float *in, float *out, size_t n);
     static size_t halfMarks(const float *freq, size_t n, int phase,
-                            int *halfMarks, size_t maxHalf, size_t end);
+                            int *halfMarks, size_t maxHalf, size_t end,
+                            float threshold);
     static size_t manchesterDecode(const int *halfMarks, size_t nHalf,
                                    uint8_t *bits, size_t maxBits);
 };

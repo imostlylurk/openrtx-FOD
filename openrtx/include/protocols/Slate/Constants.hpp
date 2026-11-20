@@ -53,13 +53,18 @@ static constexpr size_t GAP_MS      = 20;   ///< Mark tone between frames
 
 static constexpr float TX_AMPLITUDE = 0.75f;  ///< Of full scale
 
-/// Unique words, per spec 4.1 (normal and inverted variants).
+/// Unique words, per spec 4.1 (normal and inverted variants). Each
+/// inverted word is the exact complement of its normal partner, and
+/// every cross-pair distance is 8 bits (corrected 2026-11-20: the
+/// draft listed 0x085C for the inverted text word, which sits only 7
+/// bits from the voice word - the complement 0x815C restores the
+/// fully symmetric set).
 enum UniqueWord : uint16_t
 {
     UW_VOICE_N = 0x8EAC,
     UW_VOICE_I = 0x7153,
     UW_TEXT_N  = 0x7EA3,
-    UW_TEXT_I  = 0x085C
+    UW_TEXT_I  = 0x815C
 };
 
 }  // namespace Slate
