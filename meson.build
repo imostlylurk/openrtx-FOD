@@ -402,6 +402,15 @@ fdv_src = ['openrtx/src/protocols/FreeDV/Modulator.cpp',
            'openrtx/src/protocols/FreeDV/Varicode.cpp',
            'openrtx/src/protocols/FreeDV/Vocoder.cpp']
 linux_src += fdv_src
+
+# SLATE mode (host only for now, not attached to any firmware target)
+slate_src = ['openrtx/src/protocols/Slate/ReedSolomon.cpp',
+             'openrtx/src/protocols/Slate/FrameEncoder.cpp',
+             'openrtx/src/protocols/Slate/FrameDecoder.cpp',
+             'openrtx/src/protocols/Slate/Modulator.cpp',
+             'openrtx/src/protocols/Slate/Demodulator.cpp',
+             'openrtx/src/protocols/Slate/Vocoder.cpp']
+linux_src += slate_src
 linux_inc  += openrtx_inc
 linux_def  += openrtx_def + {'CONFIG_P25': ''}
 linux_def  += {'sniprintf':'snprintf', 'vsniprintf':'vsnprintf'}
@@ -1301,6 +1310,24 @@ fdv_vocoder_test = executable('fdv_vocoder_test',
                               kwargs  : unit_test_opts)
 
 test('fdv_vocoder', fdv_vocoder_test, protocol: 'exitcode')
+
+slate_framing_test = executable('slate_framing_test',
+                                sources : unit_test_src + ['tests/unit/Slate_framing.cpp'],
+                                kwargs  : unit_test_opts)
+
+test('slate_framing', slate_framing_test, protocol: 'exitcode')
+
+slate_modem_test = executable('slate_modem_test',
+                              sources : unit_test_src + ['tests/unit/Slate_modem.cpp'],
+                              kwargs  : unit_test_opts)
+
+test('slate_modem', slate_modem_test, protocol: 'exitcode')
+
+slate_vocoder_test = executable('slate_vocoder_test',
+                                sources : unit_test_src + ['tests/unit/Slate_vocoder.cpp'],
+                                kwargs  : unit_test_opts)
+
+test('slate_vocoder', slate_vocoder_test, protocol: 'exitcode')
 
 p25_vocoder_test = executable('p25_vocoder_test',
                               sources : unit_test_src + ['tests/unit/P25_vocoder_goldens.cpp'],
