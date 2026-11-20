@@ -1,4 +1,4 @@
 option('asan', type : 'boolean', value : false, description : 'Compile the software with AddressSanitizer')
 option('ubsan', type : 'boolean', value : false, description : 'Compile the software with Undefined Behaviour Sanitizer')
 option('test', type: 'string', description: 'Replace the main OpenRTX source file with a specialized test')
-option('p25_imbe_enhanced', type: 'boolean', value: false, description: 'P25 TX: use the enhanced IMBE analysis (leashed pitch tracking, wider voicing hysteresis, octave gating, noise gate). Standard 88-bit frames out; RX unaffected.')
+option('p25_imbe_enhanced', type: 'boolean', value: true, description: 'P25 TX: use the enhanced IMBE analysis (leashed pitch tracking, wider voicing hysteresis, octave gating, noise gate). Standard 88-bit frames out; RX unaffected. FOD default ON per bench listen 2026-11-20 (slightly improves quality); upstream PRs keep default OFF.')
