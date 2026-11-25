@@ -374,7 +374,7 @@ Demodulator::softSlice(const int16_t sample,
         outerThr = (2 * outerDeviation.first) / 3;
     }
 
-    if(outer < 1) outer = 1;
+    outer = std::max(outer, int32_t(1));
 
     // As in libm17, a bit is fully confident one symbol step, a third of the
     // outer level, from its boundary, which keeps FM clicks from outweighing

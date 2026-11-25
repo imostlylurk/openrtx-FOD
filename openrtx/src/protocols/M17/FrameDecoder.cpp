@@ -34,11 +34,7 @@ void FrameDecoder::reset()
 
 FrameType FrameDecoder::decodeFrame(const softFrame_t &soft)
 {
-    syncw_t syncWord = {};
-    for (size_t i = 0; i < SYNC_BITS; i++)
-        setBit(syncWord, i, hardBit(soft[i]));
-
-    auto type = getFrameType(syncWord);
+    auto type = getFrameType(soft);
 
     switch (type) {
         case FrameType::LINK_SETUP:
@@ -63,8 +59,12 @@ FrameType FrameDecoder::decodeFrame(const softFrame_t &soft)
     return type;
 }
 
-FrameType FrameDecoder::getFrameType(const std::array<uint8_t, 2> &syncWord)
+FrameType FrameDecoder::getFrameType(const softFrame_t &soft)
 {
+    syncw_t syncWord = {};
+    for (size_t i = 0; i < SYNC_BITS; i++)
+        setBit(syncWord, i, hardBit(soft[i]));
+
     // Preamble
     FrameType type = FrameType::PREAMBLE;
     uint8_t minDistance = hammingDistance(syncWord[0], 0x77)

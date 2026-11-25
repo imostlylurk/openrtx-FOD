@@ -478,6 +478,8 @@ private:
 
     static constexpr size_t K = 5;
     static constexpr size_t NumStates = (1 << (K - 1));
+    static constexpr uint32_t BIT_COST = 0xFFFF; ///< Fully confident wrong bit.
+    static constexpr uint16_t ERASED   = 0x7FFF; ///< Punctured bit, half way.
 
     static constexpr uint32_t BIT_COST = 0xFFFF; ///< Fully confident wrong bit.
     static constexpr uint16_t ERASED   = 0x7FFF; ///< Punctured bit, half way.

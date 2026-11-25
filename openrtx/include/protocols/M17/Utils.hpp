@@ -148,13 +148,13 @@ inline uint16_t softBit(const bool bit, const uint32_t distance,
     static constexpr uint32_t MAX_CONFIDENCE = 0x7FFF;
 
     uint32_t confidence = MAX_CONFIDENCE;
-    if(distance < fullScale)
-        confidence = (distance * MAX_CONFIDENCE) / fullScale;
+    if (distance < fullScale)
+       confidence = (distance * MAX_CONFIDENCE) / fullScale;
 
-    if(bit)
-        return static_cast< uint16_t >(MAX_CONFIDENCE + 1 + confidence);
+    confidence = bit ? (MAX_CONFIDENCE + 1 + confidence)
+                     : (MAX_CONFIDENCE - confidence); 
 
-    return static_cast< uint16_t >(MAX_CONFIDENCE - confidence);
+    return static_cast< uint16_t >(confidence);
 }
 
 

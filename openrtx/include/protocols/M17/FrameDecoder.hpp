@@ -101,10 +101,20 @@ private:
      * distance exceeds a masimum absolute threshold the frame is declared of
      * unknown type.
      *
-     * @param syncWord: frame syncword.
+     * @param soft: soft bits of the frame.
      * @return frame type based on the given syncword.
      */
-    FrameType getFrameType(const std::array<uint8_t, 2> &syncWord);
+    FrameType getFrameType(const softFrame_t &soft);
+
+    /**
+     * Read a payload bit of a frame in coded order, deinterleaving and
+     * decorrelating it, so the payload is never copied.
+     *
+     * @param soft: soft bits of the frame.
+     * @param pos: position in the payload, after deinterleaving.
+     * @return the soft bit, 0x0000 a confident 0 and 0xFFFF a confident 1.
+     */
+    uint16_t payloadBit(const softFrame_t &soft, const size_t pos);
 
     /**
      * Read a payload bit of a frame in coded order, deinterleaving and

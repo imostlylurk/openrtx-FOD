@@ -124,9 +124,8 @@ private:
      * @param outerDeviation: positive and negative outer symbol levels.
      * @return the symbol.
      */
-    int8_t
-    hardSlice(const int16_t sample,
-              const std::pair< int32_t, int32_t >& outerDeviation);
+    int8_t hardSlice(const int16_t sample,
+                     const std::pair< int32_t, int32_t >& outerDeviation);
 
     /**
      * Slice a sample into the two soft bits of its symbol, in the order of its
