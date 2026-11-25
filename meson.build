@@ -50,6 +50,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/audio_codec.c',
                'openrtx/src/core/audio_stream.c',
                'openrtx/src/core/audio_path.cpp',
+               'openrtx/src/core/dcs.cpp',
                'openrtx/src/core/data_conversion.c',
                'openrtx/src/core/memory_profiling.cpp',
                'openrtx/src/core/voicePrompts.c',
@@ -1334,6 +1335,12 @@ p25_vocoder_test = executable('p25_vocoder_test',
                               kwargs  : unit_test_opts + {'cpp_args' : linux_cpp_args + ['-DP25_IMBE_TESTDATA="' + meson.current_source_dir() + '/subprojects/imbe_vocoder/testdata"']})
 
 test('p25_vocoder', p25_vocoder_test, protocol: 'exitcode')
+
+dcs_test = executable('dcs_test',
+                      sources : unit_test_src + ['tests/unit/Dcs_engine.cpp'],
+                      kwargs  : unit_test_opts)
+
+test('dcs_engine', dcs_test, protocol: 'exitcode')
 
 p25_o25_replay = executable('p25_o25_replay',
                             sources : unit_test_src + ['tests/unit/P25_o25_replay.cpp'],
