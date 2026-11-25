@@ -116,15 +116,6 @@ private:
      */
     uint16_t payloadBit(const softFrame_t &soft, const size_t pos);
 
-    /**
-     * Read a payload bit of a frame in coded order, deinterleaving and
-     * decorrelating it, so the payload is never copied.
-     *
-     * @param soft: soft bits of the frame.
-     * @param pos: position in the payload, after deinterleaving.
-     * @return the soft bit, 0x0000 a confident 0 and 0xFFFF a confident 1.
-     */
-    uint16_t payloadBit(const softFrame_t &soft, const size_t pos);
 
     /**
      * Decode Link Setup Frame data and update the internal LSF field with

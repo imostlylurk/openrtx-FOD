@@ -481,9 +481,6 @@ private:
     static constexpr uint32_t BIT_COST = 0xFFFF; ///< Fully confident wrong bit.
     static constexpr uint16_t ERASED   = 0x7FFF; ///< Punctured bit, half way.
 
-    static constexpr uint32_t BIT_COST = 0xFFFF; ///< Fully confident wrong bit.
-    static constexpr uint16_t ERASED   = 0x7FFF; ///< Punctured bit, half way.
-
     std::array< uint32_t, NumStates > *prevMetrics;
     std::array< uint32_t, NumStates > *currMetrics;
 
