@@ -8,6 +8,8 @@
 #include "protocols/P25/modem/DSP.hpp"
 #include "protocols/P25/modem/Utils.hpp"
 #include "protocols/P25/modem/Nid.hpp"
+#include "protocols/P25/DataTrellis.hpp"
+#include "protocols/P25/PduHeader.hpp"
 #include "core/audio_stream.h"
 #include "hwconfig.h"
 #include <math.h>
@@ -16,6 +18,58 @@
 #include <stdio.h>
 
 using namespace P25;
+
+namespace
+{
+
+/*
+ * Packet data units stream into a growable byte buffer with the same MSB-
+ * first dibit slot layout as the fixed frame.
+ */
+
+inline void pduEnsure(std::vector<uint8_t> &v, size_t slots)
+{
+    const size_t bytes = (2 * slots + 7) / 8;
+    if (v.size() < bytes) {
+        size_t n = v.empty() ? 256 : v.size() * 2;
+        while (n < bytes)
+            n *= 2;
+        v.resize(n, 0);
+    }
+}
+
+inline void pduWriteSlot(std::vector<uint8_t> &v, size_t slot, uint8_t value)
+{
+    for (unsigned k = 0; k < 2; k++) {
+        const size_t bit = 2 * slot + k;
+        const uint8_t mask = 0x80U >> (bit & 7U);
+        if (((value >> (1 - k)) & 1U) != 0U)
+            v[bit >> 3] |= mask;
+        else
+            v[bit >> 3] &= static_cast<uint8_t>(~mask);
+    }
+}
+
+inline uint8_t rawSlotBit(const uint8_t *bits, size_t bit)
+{
+    return static_cast<uint8_t>((bits[bit >> 3] >> (7 - (bit & 7))) & 1U);
+}
+
+// Dibit value of a raw unit slot: the TIA dibit map matches the symbol
+// encoding of Utils.hpp bit for bit (00 = +3 ... 11 = -3).
+inline uint8_t rawSlotValue(const uint8_t *bits, size_t slot)
+{
+    return static_cast<uint8_t>((rawSlotBit(bits, 2 * slot) << 1) |
+                                rawSlotBit(bits, 2 * slot + 1));
+}
+
+inline uint8_t symbolToValue(const int8_t symbol)
+{
+    return static_cast<uint8_t>((symbol > 0) ? ((symbol == 3) ? 0 : 1)
+                                             : ((symbol == 1) ? 2 : 3));
+}
+
+} // namespace
 
 Demodulator::Demodulator() : basebandId(-1), basebandPath(-1)
 {
@@ -178,13 +232,22 @@ void Demodulator::quantize(const float sample)
         symbol = -1;
     }
 
-    setSymbol(*demodFrame, frameIndex, symbol);
+    if (pduActive) {
+        pduEnsure(demodPdu, frameIndex + 1);
+        pduWriteSlot(demodPdu, frameIndex, symbolToValue(symbol));
+    } else {
+        setSymbol(*demodFrame, frameIndex, symbol);
+    }
 
     uint8_t msbConf;
     uint8_t lsbConf;
     softDibit(sample, msbConf, lsbConf);
-    (*demodSoft)[2 * frameIndex] = msbConf;
-    (*demodSoft)[2 * frameIndex + 1] = lsbConf;
+    // PDU dibits beyond the fixed soft buffer have no consumer (the
+    // packet decode is hard-decision); only the NID region matters.
+    if ((2 * frameIndex + 1) < static_cast<int>(demodSoft->size())) {
+        (*demodSoft)[2 * frameIndex] = msbConf;
+        (*demodSoft)[2 * frameIndex + 1] = lsbConf;
+    }
 
     frameIndex += 1;
 }
@@ -230,6 +293,9 @@ void Demodulator::reset()
     readyBytes = 0;
     readyDuid = 0;
     readyNac = 0;
+    pduActive = false;
+    pduPending = false;
+    readyIsPdu = false;
     sampleCount = 0;
     symbolBase = 0;
     symbolFrac = 0.0f;
@@ -307,6 +373,8 @@ void Demodulator::unlock()
 {
     frameIndex = 0;
     frameSymbols = 0;
+    pduActive = false;
+    pduPending = false;
     fsSync.reset();
     demodState = DemodState::UNLOCKED;
 }
@@ -395,18 +463,65 @@ void Demodulator::lockedState()
         if (Nid::decode(nid, nac, duid, rel))
             bytes = Nid::frameBytes(duid);
 
-        if (bytes == 0) {
+        if ((bytes == 0) && (duid != Nid::DUID_PDU)) {
             unlock();
             return;
         }
 
-        frameSymbols = bytes * 4;
         frameDuid = duid;
         frameNac = nac;
+
+        if (duid == Nid::DUID_PDU) {
+            /*
+             * The length of a packet unit lives in its header block. Until
+             * that block decodes the unit has no end: the stream moves to
+             * the PDU buffer and frameSymbols stays 0.
+             */
+            pduActive = true;
+            pduPending = true;
+            pduEnsure(demodPdu, NID_END_SYMBOLS);
+            for (unsigned i = 0; i < NID_END_SYMBOLS; i++)
+                pduWriteSlot(demodPdu, i,
+                             rawSlotValue(demodFrame->data(), i));
+        } else {
+            frameSymbols = bytes * 4;
+        }
+    }
+
+    /*
+     * PDU header block end: BTF says how long the unit is. A header that
+     * does not decode leaves the unit undelimited, so the lock drops.
+     * Confirmed packets are not framed in this build.
+     */
+    if (pduPending && (frameIndex == PDU_HEADER_END_SYMBOLS)) {
+        uint8_t coded[PDU_CODED_BYTES];
+        pduCollectBlock(demodPdu.data(), 0, coded);
+
+        uint8_t info[PDU_INFO_BYTES];
+        trellisUnwrap(coded, info);
+
+        PduHeader hdr;
+        if (!PduHeader::decode(info, hdr) || hdr.confirmed() ||
+            (hdr.btf == 0)) {
+            unlock();
+            return;
+        }
+
+        const size_t blocks = static_cast<size_t>(hdr.btf) + 1 +
+                              ((hdr.sap == PduHeader::SAP_EA) ? 1U : 0U);
+        frameSymbols = static_cast<uint16_t>(4 * pduUnitBytes(blocks));
+        pduPending = false;
     }
 
     if ((frameSymbols != 0) && (frameIndex == frameSymbols)) {
-        std::swap(readyFrame, demodFrame);
+        if (pduActive) {
+            std::swap(readyPdu, demodPdu);
+            readyIsPdu = true;
+            pduActive = false;
+        } else {
+            std::swap(readyFrame, demodFrame);
+            readyIsPdu = false;
+        }
         std::swap(readySoft, demodSoft);
         readyBytes = frameSymbols / 4;
         readyDuid = frameDuid;

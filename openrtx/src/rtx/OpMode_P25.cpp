@@ -9,8 +9,13 @@
 #include <interfaces/audio.h>
 #include <interfaces/radio.h>
 #include <cstring>
+#include <cstdlib>
 #include <cstdint>
+#include <cerrno>
+#include <cstdio>
 #include "protocols/P25/P25Defines.h"
+#include "protocols/P25/p25.h"
+#include "protocols/P25/PduHeader.hpp"
 #include "rtx/OpMode_P25.hpp"
 #include "rtx/rtx.h"
 #include "core/settings.h"
@@ -73,6 +78,30 @@ void addSyncAndNid(uint8_t *data, const uint8_t duid, const uint16_t nac)
     Nid::toFrame(nid, data);
 }
 
+void setPktError(struct pktDesc *pkt, int error)
+{
+    if (!pkt)
+        return;
+
+    pkt->res = error;
+    pkt->status = PKT_STATUS_ERROR;
+}
+
+/*
+ * Parse a packet address field: a complete decimal radio ID.
+ */
+bool parseId(const char *addr, uint32_t &id)
+{
+    if ((addr == nullptr) || (addr[0] == '\0'))
+        return false;
+    char *end = nullptr;
+    unsigned long v = strtoul(addr, &end, 10);
+    if ((end == addr) || (*end != '\0') || (v > 0x00FFFFFFUL))
+        return false;
+    id = static_cast<uint32_t>(v);
+    return true;
+}
+
 } // namespace
 
 OpMode_P25::OpMode_P25()
@@ -87,6 +116,7 @@ OpMode_P25::OpMode_P25()
     , txNac(0)
     , rxAudioPath(-1)
     , txAudioPath(-1)
+    , currRxPkt(nullptr)
 {
 }
 
@@ -105,6 +135,11 @@ void OpMode_P25::enable()
     dataValid = false;
     startRx = true;
     startTx = false;
+
+    // Descriptors submitted while the mode was disabled are handed back.
+    pktDeframer.reset();
+    currRxPkt = nullptr;
+    cancelPackets();
 }
 
 void OpMode_P25::disable()
@@ -114,6 +149,7 @@ void OpMode_P25::disable()
     locked = false;
     dataValid = false;
 
+    cancelPackets();
     stopRxAudio();
     AudioCodec::stop(txAudioPath);
     audioPath_release(txAudioPath);
@@ -151,7 +187,10 @@ void OpMode_P25::update(rtxStatus_t *const status, const bool newCfg)
             break;
 
         case TX:
-            txState(status);
+            if (currTxPkt.load(std::memory_order_acquire) != nullptr)
+                txPacketState(status);
+            else
+                txState(status);
             break;
 
         default:
@@ -190,6 +229,21 @@ void OpMode_P25::offState(rtxStatus_t *const status)
 
     if (platform_getPttStatus() && (status->pttDisable == 0)) {
         startTx = true;
+        status->opStatus = TX;
+        return;
+    }
+
+    if (currTxPkt.load(std::memory_order_acquire) != nullptr) {
+        // Packet TX bypasses pttDisable (caller authorization via
+        // addPacketTx() is sufficient), but the hard RF lockout must still
+        // be respected.
+        if (status->txDisable) {
+            struct pktDesc *pkt = currTxPkt.load(std::memory_order_acquire);
+            setPktError(pkt, -EPERM);
+            currTxPkt.store(nullptr, std::memory_order_release);
+            return;
+        }
+        startTx = false;
         status->opStatus = TX;
         return;
     }
@@ -241,7 +295,8 @@ void OpMode_P25::rxState(rtxStatus_t *const status)
         status->lsfOk = false;
     }
 
-    if (platform_getPttStatus()) {
+    if (platform_getPttStatus() ||
+        (currTxPkt.load(std::memory_order_acquire) != nullptr)) {
         demodulator.stopBasebandSampling();
         stopRxAudio();
         locked = false;
@@ -356,6 +411,10 @@ void OpMode_P25::handleUnit(rtxStatus_t *const status)
             callForUs = false;
             break;
 
+        case Nid::DUID_PDU:
+            handlePdu(status);
+            break;
+
         default:
             break;
     }
@@ -412,6 +471,36 @@ void OpMode_P25::sendVoiceUnit(const bool ldu2)
     modulator.sendFrame(txUnit, P25_LDU_FRAME_LENGTH_BYTES);
 }
 
+void OpMode_P25::sendConfiguredPreamble(rtxStatus_t *const status)
+{
+    // Preamble pattern, from the settings: a bring-up/interoperability
+    // aid. Out-of-range values (stale settings blobs) fall back to the
+    // default option.
+    uint8_t preamble = status->p25Preamble;
+    if (preamble >= P25_PREAMBLE_NUM)
+        preamble = P25_PREAMBLE_KENWOOD_SHORT;
+    switch (preamble) {
+        case P25_PREAMBLE_EFJ_SHORT:
+            modulator.sendPreamble(Modulator::PREAMBLE_EFJ, 1, 144 * 4);
+            break;
+        case P25_PREAMBLE_EFJ_LONG:
+            modulator.sendPreamble(Modulator::PREAMBLE_EFJ, 1, 255 * 4);
+            break;
+        case P25_PREAMBLE_KENWOOD_SHORT:
+            modulator.sendPreamble(Modulator::PREAMBLE_KENWOOD, 4, 144 * 4);
+            break;
+        case P25_PREAMBLE_KENWOOD_LONG:
+            modulator.sendPreamble(Modulator::PREAMBLE_KENWOOD, 4, 255 * 4);
+            break;
+        case P25_PREAMBLE_TIA_SHORT:
+            modulator.sendPreamble(Modulator::PREAMBLE_TIA, 2, 144 * 4);
+            break;
+        case P25_PREAMBLE_TIA_LONG:
+            modulator.sendPreamble(Modulator::PREAMBLE_TIA, 2, 255 * 4);
+            break;
+    }
+}
+
 void OpMode_P25::txState(rtxStatus_t *const status)
 {
     if (startTx) {
@@ -451,32 +540,7 @@ void OpMode_P25::txState(rtxStatus_t *const status)
             return;
         }
 
-        // Preamble pattern, from the settings: a bring-up/interoperability
-        // aid. Out-of-range values (stale settings blobs) fall back to the
-        // default option.
-        uint8_t preamble = status->p25Preamble;
-        if (preamble >= P25_PREAMBLE_NUM)
-            preamble = P25_PREAMBLE_KENWOOD_SHORT;
-        switch (preamble) {
-            case P25_PREAMBLE_EFJ_SHORT:
-                modulator.sendPreamble(Modulator::PREAMBLE_EFJ, 1, 144 * 4);
-                break;
-            case P25_PREAMBLE_EFJ_LONG:
-                modulator.sendPreamble(Modulator::PREAMBLE_EFJ, 1, 255 * 4);
-                break;
-            case P25_PREAMBLE_KENWOOD_SHORT:
-                modulator.sendPreamble(Modulator::PREAMBLE_KENWOOD, 4, 144 * 4);
-                break;
-            case P25_PREAMBLE_KENWOOD_LONG:
-                modulator.sendPreamble(Modulator::PREAMBLE_KENWOOD, 4, 255 * 4);
-                break;
-            case P25_PREAMBLE_TIA_SHORT:
-                modulator.sendPreamble(Modulator::PREAMBLE_TIA, 2, 144 * 4);
-                break;
-            case P25_PREAMBLE_TIA_LONG:
-                modulator.sendPreamble(Modulator::PREAMBLE_TIA, 2, 255 * 4);
-                break;
-        }
+        sendConfiguredPreamble(status);
 
         // Header data unit
         memset(txUnit, 0x00, sizeof(txUnit));
@@ -512,4 +576,182 @@ void OpMode_P25::txState(rtxStatus_t *const status)
         startRx = true;
         status->opStatus = OFF;
     }
+}
+
+int OpMode_P25::addPacketRx(struct pktDesc *packet)
+{
+    if ((packet == nullptr) || (packet->buffer == NULL) ||
+        (packet->size <= P25_PKT_HEADER))
+        return -EINVAL;
+
+    int ret = rxPktQueue.tryPush(packet);
+    if (ret != 0)
+        return -EAGAIN;
+    return 0;
+}
+
+int OpMode_P25::addPacketTx(struct pktDesc *packet)
+{
+    if ((packet == nullptr) || (packet->buffer == NULL) ||
+        (packet->size <= P25_PKT_HEADER))
+        return -EINVAL;
+
+    struct pktDesc *expected = nullptr;
+    if (!currTxPkt.compare_exchange_strong(expected, packet,
+                                           std::memory_order_acq_rel,
+                                           std::memory_order_relaxed))
+        return -EBUSY;
+    return 0;
+}
+
+void OpMode_P25::cancelPackets()
+{
+    struct pktDesc *pkt;
+
+    setPktError(currRxPkt, -ECANCELED);
+    currRxPkt = nullptr;
+
+    int ret;
+    do {
+        ret = rxPktQueue.tryPop(pkt);
+        if (ret == 0)
+            setPktError(pkt, -ECANCELED);
+    } while (ret != -EAGAIN);
+
+    pkt = currTxPkt.exchange(nullptr, std::memory_order_acq_rel);
+    setPktError(pkt, -ECANCELED);
+}
+
+void OpMode_P25::txPacketState(rtxStatus_t *const status)
+{
+    struct pktDesc *pkt = currTxPkt.load(std::memory_order_acquire);
+    if (pkt == nullptr) {
+        // Cancelled between the dispatch and here.
+        startRx = true;
+        status->opStatus = OFF;
+        return;
+    }
+
+    struct p25Packet *packet = static_cast<struct p25Packet *>(pkt->buffer);
+    const size_t payloadLen = pkt->size - P25_PKT_HEADER;
+
+    // Phase 0: frame the packet, key up and emit the whole unit. The
+    // modulator's chunk synchronisation paces the send; one update call
+    // carries the whole transmission (up to ~450 ms at the largest packet
+    // the inbox holds).
+    uint32_t srcId = 0;
+    uint32_t dstId = 0;
+    if ((payloadLen == 0) || !parseId(packet->src, srcId) ||
+        !parseId(packet->dst, dstId) ||
+        !pktFramer.init(packet->payload, payloadLen, srcId, dstId)) {
+        setPktError(pkt, -EINVAL);
+        currTxPkt.store(nullptr, std::memory_order_release);
+        startRx = true;
+        status->opStatus = OFF;
+        return;
+    }
+
+    // Raw unit: FS, NID, every 98-dibit block trellised into its slots,
+    // status dibits every 72 bits.
+    const size_t totalBlocks = pktFramer.totalBlocks();
+    const size_t unitLen = pduUnitBytes(totalBlocks);
+    pktUnit.assign(unitLen, 0);
+    addSyncAndNid(pktUnit.data(), Nid::DUID_PDU, status->p25Nac);
+    addStatusSymbols(pktUnit.data(), unitLen * 8);
+
+    uint8_t block[12];
+    uint8_t coded[PDU_CODED_BYTES];
+    for (size_t i = 0; i < totalBlocks; i++) {
+        pktFramer.nextBlock(block);
+        trellisWrap(block, coded);
+        pduSpreadBlock(pktUnit.data(), i, coded);
+    }
+
+    radio_enableTx();
+    modulator.invertPhase(invertTxPhase);
+    modulator.setLevel(status->p25TxLevel * LEVEL_COUNTS_PER_STEP);
+    if (modulator.start() == false) {
+        // Baseband output not available: do not key a dead carrier.
+        setPktError(pkt, -EIO);
+        currTxPkt.store(nullptr, std::memory_order_release);
+        startRx = true;
+        status->opStatus = OFF;
+        return;
+    }
+    sendConfiguredPreamble(status);
+    modulator.sendFrame(pktUnit.data(), unitLen);
+    modulator.stop();
+
+    pkt->res = (ssize_t)payloadLen;
+    pkt->status = PKT_STATUS_DONE;
+    currTxPkt.store(nullptr, std::memory_order_release);
+
+    startRx = true;
+    status->opStatus = OFF;
+}
+
+void OpMode_P25::handlePdu(rtxStatus_t *const status)
+{
+    const uint8_t *unit = demodulator.getRawUnit();
+
+    // Header block first: the destination decides whether a receive
+    // descriptor gets spent on this packet. (NAC screening was applied by
+    // handleUnit before the switch.)
+    uint8_t coded[PDU_CODED_BYTES];
+    uint8_t info[PDU_INFO_BYTES];
+    pduCollectBlock(unit, 0, coded);
+    trellisUnwrap(coded, info);
+
+    PduHeader hdr;
+    if (!PduHeader::decode(info, hdr) || hdr.confirmed() || (hdr.btf == 0))
+        return;
+    if ((hdr.llid != status->p25SrcId) && (hdr.llid != P25_BROADCAST_LLID))
+        return;
+
+    if (currRxPkt == nullptr) {
+        if (rxPktQueue.tryPop(currRxPkt) != 0)
+            return; // no consumer armed: drop silently
+
+        struct p25Packet *packet =
+            static_cast<struct p25Packet *>(currRxPkt->buffer);
+        size_t capacity = currRxPkt->size - P25_PKT_HEADER;
+        if (capacity > P25_MAX_PACKET_DATA)
+            capacity = P25_MAX_PACKET_DATA;
+        if (pktDeframer.init(packet->payload, capacity) != 0) {
+            setPktError(currRxPkt, -EINVAL);
+            currRxPkt = nullptr;
+            return;
+        }
+    }
+
+    const size_t blocks = static_cast<size_t>(hdr.btf) + 1 +
+                          ((hdr.sap == PduHeader::SAP_EA) ? 1U : 0U);
+    struct p25Packet *packet =
+        static_cast<struct p25Packet *>(currRxPkt->buffer);
+
+    for (size_t i = 0; i < blocks; i++) {
+        pduCollectBlock(unit, i, coded);
+        trellisUnwrap(coded, info);
+
+        auto result = pktDeframer.pushBlock(info);
+        if (result == DeframerResult::COMPLETE) {
+            snprintf(packet->src, sizeof(packet->src), "%lu",
+                     static_cast<unsigned long>(pktDeframer.sourceId()));
+            snprintf(packet->dst, sizeof(packet->dst), "%lu",
+                     static_cast<unsigned long>(pktDeframer.destId()));
+            currRxPkt->res = (ssize_t)pktDeframer.length();
+            currRxPkt->status = PKT_STATUS_DONE;
+            currRxPkt = nullptr;
+            return;
+        }
+        if (result != DeframerResult::IN_PROGRESS) {
+            setPktError(currRxPkt, -EIO);
+            currRxPkt = nullptr;
+            return;
+        }
+    }
+
+    // The unit ended without the deframer completing: truncated stream.
+    setPktError(currRxPkt, -EPROTO);
+    currRxPkt = nullptr;
 }
