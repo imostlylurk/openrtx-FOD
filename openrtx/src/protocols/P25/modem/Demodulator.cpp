@@ -63,10 +63,17 @@ inline uint8_t rawSlotValue(const uint8_t *bits, size_t slot)
                                 rawSlotBit(bits, 2 * slot + 1));
 }
 
+/*
+ * Dibit value per the house frame convention (Utils.hpp setSymbol, which
+ * every voice path and the NID walk agree with): +3 -> 01, +1 -> 00,
+ * -1 -> 10, -3 -> 11. Beware: the level tests need the sign separately -
+ * symbol -1 never equals 1.
+ */
 inline uint8_t symbolToValue(const int8_t symbol)
 {
-    return static_cast<uint8_t>((symbol > 0) ? ((symbol == 3) ? 0 : 1)
-                                             : ((symbol == 1) ? 2 : 3));
+    if (symbol > 0)
+        return static_cast<uint8_t>((symbol == 3) ? 1 : 0);
+    return static_cast<uint8_t>((symbol == -1) ? 2 : 3);
 }
 
 } // namespace
