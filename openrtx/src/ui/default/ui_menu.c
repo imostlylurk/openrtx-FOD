@@ -157,7 +157,7 @@ void _ui_drawMenuList(uint8_t selected,
                              color_white, true);
                 announceMenuItemIfNeeded(entry_buf, NULL, false);
             }
-            gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, text_color,
+            gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, text_color, "%s",
                       entry_buf);
             pos.y += layout.menu_h;
         }
@@ -216,9 +216,9 @@ void _ui_drawMenuListValue(ui_state_t *ui_state, uint8_t selected,
                                              ui_state->edit_mode);
                 }
             }
-            gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, text_color,
+            gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, text_color, "%s",
                       entry_buf);
-            gfx_print(pos, layout.menu_font, TEXT_ALIGN_RIGHT, text_color,
+            gfx_print(pos, layout.menu_font, TEXT_ALIGN_RIGHT, text_color, "%s",
                       value_buf);
             pos.y += layout.menu_h;
         }

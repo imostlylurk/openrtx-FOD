@@ -43,7 +43,7 @@ static void _ui_drawModeInfo(ui_state_t* ui_state)
     {
         case OPMODE_M17:
         {
-            rtxStatus_t rtxStatus = rtx_getCurrentStatus();
+            rtxStatus_t rtxStatus = *rtx_getStatus();
 
             if(rtxStatus.lsfOk)
             {
@@ -153,7 +153,7 @@ static void _ui_drawModeInfo(ui_state_t* ui_state)
 #ifdef CONFIG_P25
         case OPMODE_P25:
         {
-            rtxStatus_t rtxStatus = rtx_getCurrentStatus();
+            rtxStatus_t rtxStatus = *rtx_getStatus();
 
             // Print NAC on the top bar
             gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_RIGHT,

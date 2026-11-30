@@ -102,6 +102,13 @@ typedef struct
     const char* metaText;
     const char* fmsettings;
     const char* ppmFreqOffset;
+    const char* messages;
+    const char* noMessages;
+    const char* newMessage;
+    const char* reply;
+    const char* send;
+    const char* to;
+    const char* message;
 }
 stringsTable_t;
 

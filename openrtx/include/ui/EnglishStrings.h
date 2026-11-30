@@ -97,5 +97,12 @@ const stringsTable_t englishStrings =
     .fmsettings        = "FM Settings",
     .ppmFreqOffset     = "PPM Freq. Offset",
     .metaText          = "Meta Txt",
+    .messages          = "Messages",
+    .noMessages        = "No messages",
+    .newMessage        = "New Message",
+    .reply             = "Reply",
+    .send              = "Send",
+    .to                = "To",
+    .message           = "Message",
 };
 #endif  // ENGLISHSTRINGS_H
