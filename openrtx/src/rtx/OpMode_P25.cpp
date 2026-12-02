@@ -138,6 +138,7 @@ void OpMode_P25::enable()
 
     // Descriptors submitted while the mode was disabled are handed back.
     pktDeframer.reset();
+    lastRxPktCrc = 0;
     currRxPkt = nullptr;
     cancelPackets();
 }
@@ -264,6 +265,7 @@ void OpMode_P25::rxState(rtxStatus_t *const status)
         dataValid = false;
         callForUs = false;
         rxData.reset();
+        lastRxPktCrc = 0;
     }
 
     bool newUnit = demodulator.update(invertRxPhase);
@@ -679,7 +681,12 @@ void OpMode_P25::txPacketState(rtxStatus_t *const status)
         return;
     }
     sendConfiguredPreamble(status);
-    modulator.sendFrame(pktUnit.data(), unitLen);
+    // Unconfirmed packet-mode PDUs have no link-layer retry (unlike M17
+    // BLAH): a single corrupted dibit anywhere kills the whole-packet CRC.
+    // Repeat the unit as the standard-convention retransmission; the
+    // receiver keeps the first copy that passes CRC and drops the rest.
+    for (int copy = 0; copy < 3; copy++)
+        modulator.sendFrame(pktUnit.data(), unitLen);
     modulator.stop();
 
     pkt->res = (ssize_t)payloadLen;
@@ -745,6 +752,16 @@ void OpMode_P25::handlePdu(rtxStatus_t *const status)
 
         auto result = pktDeframer.pushBlock(info);
         if (result == DeframerResult::COMPLETE) {
+            if ((pktDeframer.packetCrc() == lastRxPktCrc) &&
+                (pktDeframer.sourceId() == lastRxPktSrc)) {
+                // A later copy of a packet already stored from this burst:
+                // consume the descriptor silently.
+                setPktError(currRxPkt, -EALREADY);
+                currRxPkt = nullptr;
+                return;
+            }
+            lastRxPktCrc = pktDeframer.packetCrc();
+            lastRxPktSrc = pktDeframer.sourceId();
             snprintf(packet->src, sizeof(packet->src), "%lu",
                      static_cast<unsigned long>(pktDeframer.sourceId()));
             snprintf(packet->dst, sizeof(packet->dst), "%lu",
