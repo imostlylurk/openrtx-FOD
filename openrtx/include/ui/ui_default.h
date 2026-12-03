@@ -256,6 +256,11 @@ typedef struct ui_state_t {
     int8_t new_ppm_sign;   // ... and its sign
     // Which state to return to when we exit menu
     uint8_t last_main_state;
+#ifdef CONFIG_MESSAGES
+    // Which state the messages list returns to on Esc: the top menu, or the
+    // main screen it was opened from with the star key
+    uint8_t messages_back;
+#endif
 #if defined(CONFIG_UI_NO_KEYBOARD)
     uint8_t macro_menu_selected;
 #endif // UI_NO_KEYBOARD

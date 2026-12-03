@@ -1589,6 +1589,12 @@ void ui_updateFSM(bool *sync_rtx)
                                 *sync_rtx = true;
                             }
                         }
+                    } else if (msg.keys & KEY_STAR) {
+#ifdef CONFIG_MESSAGES
+                        // Open the messages: Esc brings back to this screen
+                        ui_state.messages_back = state.ui_screen;
+                        state.ui_screen = MESSAGES_LIST;
+#endif
                     } else if (msg.keys & KEY_UP || msg.keys & KNOB_RIGHT) {
                         // Increment TX and RX frequency of 12.5KHz
                         if (_ui_freq_check_limits(
@@ -1770,6 +1776,12 @@ void ui_updateFSM(bool *sync_rtx)
                                     *sync_rtx = true;
                                 }
                             }
+                        } else if (msg.keys & KEY_STAR) {
+#ifdef CONFIG_MESSAGES
+                            // Open the messages: Esc brings back to this screen
+                            ui_state.messages_back = state.ui_screen;
+                            state.ui_screen = MESSAGES_LIST;
+#endif
                         } else if (msg.keys & KEY_F1) {
                             if (state.settings.vpLevel
                                 > vpBeep) { // quick press repeat vp, long press summary.
@@ -1823,6 +1835,7 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
 #ifdef CONFIG_MESSAGES
                         case M_MESSAGES:
+                            ui_state.messages_back = MENU_TOP;
                             state.ui_screen = MESSAGES_LIST;
                             break;
 #endif
