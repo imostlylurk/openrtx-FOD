@@ -1,36 +1,13 @@
-# OpenRTX
+# OpenRTX - Field of Dreams
 ## Modular Open Source Radio Firmware
 
 OpenRTX is a free and open source firmware for digital amateur radio devices, top-down designed
-with modularity, flexibility and performance in mind.
+with modularity, flexibility and performance in mind. This "Field of Dreams" repository is meant to provide a pile of patches undergoing concurrent testing.
+This way, if you find yourself interested in one or more features, you don't need to constantly reflash your radio to test them, everything's already there!
+Features here are in need of testing before they can be submitted to mainline OpenRTX, and any volunteer testing, review, or fixes are appreciated!
 
 This firmware is *highly experimental* and currently under development, this means
 that it may not have all the expected functionalities. Anyway, contributions and testing will be warmly welcomed and accepted!
-
-For hardware and software documentation visit [openrtx.org](https://openrtx.org). For currently supported devices and their features, see the [Development Status](https://openrtx.org/#/dev_status?id=current-support) page.
-
-## Obtaining the firmware
-
-**Warning: Read the disclaimer section first!**
-
-Pre-built binary images of the OpenRTX firmware for each one of the supported devices are available on [the releases page](https://github.com/OpenRTX/OpenRTX/releases): to flash them to your radio, you can use the OEM firmware upgrade tool or — alternatively and for TYT MD-3x0 and MD-UV3x0 radios only — you can also use the [radio_tool](https://github.com/v0l/radio_tool) program or tarxvf's web based flashing tool [dmr.tools](https://dmr.tools).
-
-Between releases, pre-built binary images containing the latest firmware updates are available through nightly builds from the master branch.
-The nightly builds are available here:
-- on [Lilly DF5PMF's page](https://openrtx.schinken-radio.de/nightly/)
-- on the [OpenRTX nightly builds page](https://files.openrtx.org/nightly/)
-
-Finally, the instructions on how to compile the OpenRTX firmware for hardware as well as emulation on Linux, are available on the [compilation instructions](https://openrtx.org/#/compiling) page on our website.
-
-Have a look at the the [dedicated page](https://openrtx.org/#/user_guide) for detailed instructions on flashing the firmware to your radio, look at the OpenRTX website or reach out to us on our channels!
-
-## M17 support
-
-From the release version 0.3.3 onwards the OpenRTX firmware provides experimental support for the M17 digital voice mode.
-
-For information on the radios that currently support M17, see the [Development Status](https://openrtx.org/#/dev_status?id=modes) page on our website.
-
-To make the digital mode work, some modding is required: Refer to the [dedicated page](https://openrtx.org/#/M17/m17?id=hardware-modifications) on our website for the details on that.
 
 ## Disclaimer
 
@@ -46,6 +23,7 @@ potential side effects.
 
 ## Contact
 
+Field of Dreams features are not supported by mainline OpenRTX contributors, but folks who have code in FoD are also likely in the OpenRTX hangouts!
 To reach out, visit our [M17 Reflector](https://m17.openrtx.org) or join our Matrix room for general discussion [#openrtx_general:matrix.org
 ](https://matrix.to/#/#openrtx_general:matrix.org) or the Matrix space [#openrtx:matrix.org](https://matrix.to/#/#openrtx:matrix.org) which contains many additional rooms or our [Discord Server](https://discord.gg/TbR2FVtMya).
 
