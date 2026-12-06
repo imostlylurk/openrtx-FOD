@@ -1,6 +1,6 @@
 [wrap-git]
 url = https://github.com/imostlylurk/imbe_embedded.git
-revision = b49c753b9d6a8b1221138fc29ac3e10fd49f7e8a
+revision = f330f022798ce3acfc1855537fedf8522eaaa497
 patch_directory = imbe_vocoder
 
 [provide]

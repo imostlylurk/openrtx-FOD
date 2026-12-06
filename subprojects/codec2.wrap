@@ -1,6 +1,6 @@
 [wrap-git]
 url = https://github.com/imostlylurk/codec2-vhf
-revision = 309f39c84ae08384a3ca193c7f7f53a24635c7fa
+revision = 59844cd6acb83d3ed4f5630cd951703793eafc46
 patch_directory = codec2
 
 [provide]
