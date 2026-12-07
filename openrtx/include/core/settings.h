@@ -119,7 +119,7 @@ static const settings_t default_settings = {
     ,
     0   // Empty P25 Destination ID
     ,
-    293 // Default P25 NAC
+    659 // Default P25 NAC (#659 = $293)
     ,
     1   // P25 RX invert
     ,
